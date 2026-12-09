@@ -127,17 +127,19 @@
       display: block;
     }
 
-    /* Bottom Goal Cue */
+    /* Bottom Goal Cue & Shared Note Bar */
     footer {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      z-index: 20;
+      z-index: 25;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 18px 24px;
+      gap: 10px;
+      padding: 12px 24px 16px;
       pointer-events: none;
     }
 
@@ -147,6 +149,30 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    #shared-note {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 460px;
+      background: rgba(16, 16, 20, 0.92);
+      border: 1px solid var(--muted-hi);
+      border-radius: 3px;
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.18s ease;
+    }
+
+    #shared-note::placeholder {
+      color: #5a5956;
+    }
+
+    #shared-note:focus {
+      border-color: var(--fg);
     }
 
     /* Solve Overlay */
@@ -434,6 +460,13 @@
 
   <footer>
     <div id="goal-cue" aria-label="Goal State"></div>
+    <input
+      id="shared-note"
+      type="text"
+      maxlength="240"
+      autocomplete="off"
+      placeholder="SHARED NOTE // TYPE MESSAGE..."
+    />
   </footer>
 
   <div id="solve-banner">
@@ -2068,6 +2101,7 @@
       });
 
       window.addEventListener("keydown", (e) => {
+        if (e.target === sharedNote) return
         if (e.key === "Escape") modalBackdrop.classList.remove("open");
         if (e.key === "r" || e.key === "R") {
           if (!modalBackdrop.classList.contains("open")) btnReset.click();
@@ -2085,15 +2119,21 @@
       const watchId = params.get("watch");
       const hostId = params.get("room") || "axiom-live-01";
       const agentCursor = document.getElementById("agent-cursor");
+      const sharedNote = document.getElementById("shared-note");
 
       if (watchId) {
-        // PHONE SPECTATOR MODE: Disable local clicks & render incoming frames + cursor
+        // PHONE SPECTATOR MODE: Disable board clicks, keep input interactive
         document.body.style.pointerEvents = "none";
+        sharedNote.style.pointerEvents = "auto";
+
         const peer = new Peer();
+        let activeConn = null;
         let clickTimer = null;
 
         peer.on("open", () => {
           const conn = peer.connect(watchId);
+          activeConn = conn;
+
           conn.on("data", (msg) => {
             if (msg.type === "FRAME") {
               hudLevel.textContent = msg.level;
@@ -2104,6 +2144,13 @@
               solveTitle.textContent = msg.solveTitle;
               solveSub.textContent = msg.solveSub;
               solveBanner.classList.toggle("visible", msg.solved);
+              if (typeof msg.note === "string" && document.activeElement !== sharedNote) {
+                sharedNote.value = msg.note;
+              }
+            } else if (msg.type === "NOTE") {
+              if (document.activeElement !== sharedNote) {
+                sharedNote.value = msg.text;
+              }
             } else if (msg.type === "CURSOR") {
               agentCursor.style.opacity = "1";
               agentCursor.style.left = `${msg.x * 100}%`;
@@ -2116,14 +2163,22 @@
             }
           });
         });
+
+        sharedNote.addEventListener("input", () => {
+          if (activeConn && activeConn.open) {
+            activeConn.send({ type: "NOTE", text: sharedNote.value });
+          }
+        });
       } else {
-        // LAPTOP AGENT MODE: Broadcast board state and normalized cursor coordinates
+        // LAPTOP AGENT MODE: Broadcast board state, cursor, and two-way shared note
         const peer = new Peer(hostId);
         const viewers = new Set();
 
-        const sendAll = (payload) => {
+        const sendAll = (payload, exclude = null) => {
           if (viewers.size === 0) return;
-          viewers.forEach((conn) => { if (conn.open) conn.send(payload); });
+          viewers.forEach((conn) => {
+            if (conn !== exclude && conn.open) conn.send(payload);
+          });
         };
 
         const getSnapshot = () => ({
@@ -2135,20 +2190,30 @@
           goalHTML: goalCue.innerHTML,
           solveTitle: solveTitle.textContent,
           solveSub: solveSub.textContent,
-          solved: solveBanner.classList.contains("visible")
+          solved: solveBanner.classList.contains("visible"),
+          note: sharedNote.value
         });
 
         peer.on("connection", (conn) => {
           viewers.add(conn);
           conn.on("open", () => conn.send(getSnapshot()));
+          conn.on("data", (msg) => {
+            if (msg && msg.type === "NOTE") {
+              sharedNote.value = msg.text;
+              sendAll({ type: "NOTE", text: msg.text }, conn);
+            }
+          });
           conn.on("close", () => viewers.delete(conn));
+        });
+
+        sharedNote.addEventListener("input", () => {
+          sendAll({ type: "NOTE", text: sharedNote.value });
         });
 
         new MutationObserver(() => sendAll(getSnapshot())).observe(document.body, {
           childList: true, subtree: true, attributes: true, characterData: true
         });
 
-        // Throttled pointer tracking (~30fps) + instant click flash
         let lastMove = 0;
         const sendCursor = (e, isClick = false) => {
           const now = performance.now();
