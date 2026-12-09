@@ -313,6 +313,32 @@
       outline: none;
     }
 
+    #agent-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      transition: transform 0.06s linear, opacity 0.2s ease;
+    }
+
+    #agent-cursor .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      transition: transform 0.1s ease;
+    }
+
+    #agent-cursor.clicking .dot {
+      transform: scale(1.9);
+      background: var(--fg);
+      box-shadow: 0 0 18px var(--fg);
+    }
+
     .seed-input:focus { border-color: var(--fg); }
 
     .modal-actions {
@@ -447,6 +473,8 @@
       <div class="modal-stats" id="modal-stats">SOLVED: 00</div>
     </div>
   </div>
+
+  <div id="agent-cursor"><div class="dot"></div></div>
 
   <script>
     (() => {
@@ -2056,11 +2084,14 @@
       const params = new URLSearchParams(window.location.search);
       const watchId = params.get("watch");
       const hostId = params.get("room") || "axiom-live-01";
+      const agentCursor = document.getElementById("agent-cursor");
 
       if (watchId) {
-        // PHONE SPECTATOR MODE: Disable clicks & render incoming SVG frames
+        // PHONE SPECTATOR MODE: Disable local clicks & render incoming frames + cursor
         document.body.style.pointerEvents = "none";
         const peer = new Peer();
+        let clickTimer = null;
+
         peer.on("open", () => {
           const conn = peer.connect(watchId);
           conn.on("data", (msg) => {
@@ -2073,13 +2104,27 @@
               solveTitle.textContent = msg.solveTitle;
               solveSub.textContent = msg.solveSub;
               solveBanner.classList.toggle("visible", msg.solved);
+            } else if (msg.type === "CURSOR") {
+              agentCursor.style.opacity = "1";
+              agentCursor.style.left = `${msg.x * 100}%`;
+              agentCursor.style.top = `${msg.y * 100}%`;
+              if (msg.click) {
+                agentCursor.classList.add("clicking");
+                clearTimeout(clickTimer);
+                clickTimer = setTimeout(() => agentCursor.classList.remove("clicking"), 180);
+              }
             }
           });
         });
       } else {
-        // LAPTOP AGENT MODE: Broadcast board state on every DOM change
+        // LAPTOP AGENT MODE: Broadcast board state and normalized cursor coordinates
         const peer = new Peer(hostId);
         const viewers = new Set();
+
+        const sendAll = (payload) => {
+          if (viewers.size === 0) return;
+          viewers.forEach((conn) => { if (conn.open) conn.send(payload); });
+        };
 
         const getSnapshot = () => ({
           type: "FRAME",
@@ -2093,21 +2138,32 @@
           solved: solveBanner.classList.contains("visible")
         });
 
-        const broadcast = () => {
-          if (viewers.size === 0) return;
-          const snap = getSnapshot();
-          viewers.forEach((conn) => { if (conn.open) conn.send(snap); });
-        };
-
         peer.on("connection", (conn) => {
           viewers.add(conn);
           conn.on("open", () => conn.send(getSnapshot()));
           conn.on("close", () => viewers.delete(conn));
         });
 
-        new MutationObserver(broadcast).observe(document.body, {
+        new MutationObserver(() => sendAll(getSnapshot())).observe(document.body, {
           childList: true, subtree: true, attributes: true, characterData: true
         });
+
+        // Throttled pointer tracking (~30fps) + instant click flash
+        let lastMove = 0;
+        const sendCursor = (e, isClick = false) => {
+          const now = performance.now();
+          if (!isClick && now - lastMove < 33) return;
+          lastMove = now;
+          sendAll({
+            type: "CURSOR",
+            x: e.clientX / window.innerWidth,
+            y: e.clientY / window.innerHeight,
+            click: isClick
+          });
+        };
+
+        window.addEventListener("pointermove", (e) => sendCursor(e, false), { passive: true });
+        window.addEventListener("pointerdown", (e) => sendCursor(e, true), { passive: true });
       }
     })();
   </script>
