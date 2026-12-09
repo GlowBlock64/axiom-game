@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AXIOM</title>
+  <style>
+    :root {
+      --bg: #0b0b0d;
+      --fg: #ecebe4;
+      --muted: #2b2b32;
+      --muted-hi: #4a4a55;
+      --accent: #ff3b30;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top HUD */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 28px;
+      pointer-events: none;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      pointer-events: auto;
+    }
+
+    .hud-level {
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .hud-type {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: #8c8b86;
+    }
+
+    .hud-moves {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: #666562;
+    }
+
+    .hud-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #8c8b86;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      padding: 6px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .hud-btn:hover {
+      color: var(--fg);
+      border-color: var(--muted-hi);
+    }
+
+    .hud-btn:active {
+      background: rgba(236, 235, 228, 0.08);
+    }
+
+    .hud-btn.active {
+      color: var(--fg);
+      border-color: var(--fg);
+    }
+
+    .hud-btn.muted {
+      color: #4a4a55;
+      text-decoration: line-through;
+    }
+
+    /* Main SVG Stage */
+    main {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 16px 56px;
+    }
+
+    #stage {
+      width: 100%;
+      height: 100%;
+      max-width: 760px;
+      max-height: 760px;
+      overflow: visible;
+      display: block;
+    }
+
+    /* Bottom Goal Cue */
+    footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px 24px;
+      pointer-events: none;
+    }
+
+    #goal-cue {
+      opacity: 0.55;
+      transition: opacity 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Solve Overlay */
+    #solve-banner {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(11, 11, 13, 0.45);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #solve-banner.visible {
+      opacity: 1;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .solve-box {
+      border: 1px solid var(--fg);
+      background: var(--bg);
+      padding: 16px 28px;
+      text-align: center;
+      letter-spacing: 0.22em;
+      font-size: 12px;
+      color: var(--fg);
+      box-shadow: 0 0 40px rgba(236, 235, 228, 0.08);
+    }
+
+    .solve-sub {
+      margin-top: 6px;
+      font-size: 10px;
+      color: #7c7b77;
+      letter-spacing: 0.18em;
+    }
+
+    /* Modal Overlay */
+    #modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(11, 11, 13, 0.86);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    #modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: #101014;
+      border: 1px solid var(--muted-hi);
+      border-radius: 4px;
+      padding: 24px 26px;
+      color: var(--fg);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--muted);
+    }
+
+    .modal-title {
+      font-size: 13px;
+      letter-spacing: 0.28em;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: #8c8b86;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .modal-close:hover { color: var(--fg); }
+
+    .rules-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .rule-item {
+      font-size: 11px;
+      line-height: 1.5;
+      color: #a3a29c;
+      letter-spacing: 0.04em;
+    }
+
+    .rule-item strong {
+      color: var(--fg);
+      letter-spacing: 0.14em;
+      font-weight: 600;
+    }
+
+    .modal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #8c8b86;
+    }
+
+    .seg-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: 1px solid var(--muted-hi);
+      color: #8c8b86;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      padding: 5px 10px;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover { color: var(--fg); border-color: var(--fg); }
+    .seg-btn.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+    .seed-input {
+      width: 96px;
+      background: var(--bg);
+      border: 1px solid var(--muted-hi);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 2px;
+      text-align: center;
+      letter-spacing: 0.12em;
+      outline: none;
+    }
+
+    .seed-input:focus { border-color: var(--fg); }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .modal-actions .seg-btn {
+      flex: 1;
+      padding: 8px 10px;
+    }
+
+    .modal-stats {
+      margin-top: 14px;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: #5a5956;
+      text-align: center;
+    }
+
+    /* SVG Interactive & Animation Classes */
+    .interactive {
+      cursor: pointer;
+    }
+
+    .hover-ring {
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      pointer-events: none;
+    }
+
+    .interactive:hover .hover-ring {
+      opacity: 0.35;
+    }
+
+    .hint-pulse {
+      animation: hintPulse 0.9s ease-in-out 3;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { opacity: 0; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.14); }
+    }
+
+    .shudder {
+      animation: shudderAnim 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes shudderAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+
+    .solved-glow {
+      filter: drop-shadow(0 0 10px rgba(236, 235, 228, 0.55));
+    }
+
+    .trace-line {
+      transition: stroke 0.2s ease, stroke-opacity 0.2s ease, stroke-width 0.2s ease;
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      .hud-left, .hud-right { gap: 10px; }
+      .hud-btn { padding: 6px 6px; font-size: 10px; }
+      .hud-type { font-size: 11px; letter-spacing: 0.16em; }
+    }
+  </style>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="hud-left">
+      <span class="hud-level" id="hud-level">01</span>
+      <span class="hud-type" id="hud-type">TENSION</span>
+      <span class="hud-moves" id="hud-moves">00</span>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btn-reset" title="Reset Level">RESET</button>
+      <button class="hud-btn" id="btn-hint" title="Pulse Optimal Next Move">HINT</button>
+      <button class="hud-btn" id="btn-snd" title="Toggle Sound">SND</button>
+      <button class="hud-btn" id="btn-help" title="Rules & Settings">?</button>
+    </div>
+  </header>
+
+  <main>
+    <svg id="stage" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg"></svg>
+  </main>
+
+  <footer>
+    <div id="goal-cue" aria-label="Goal State"></div>
+  </footer>
+
+  <div id="solve-banner">
+    <div class="solve-box">
+      <div id="solve-title">SOLVED // 00 MOVES</div>
+      <div class="solve-sub" id="solve-sub">PAR 00</div>
+    </div>
+  </div>
+
+  <div id="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="AXIOM Manual">
+      <div class="modal-header">
+        <span class="modal-title">AXIOM</span>
+        <button class="modal-close" id="btn-modal-close">×</button>
+      </div>
+      <div class="rules-list">
+        <div class="rule-item"><strong>TENSION</strong> — Raise all pins. Blocked pins reveal hidden lock dependencies.</div>
+        <div class="rule-item"><strong>RESONANCE</strong> — Align all needles up. Dials couple via solid (+1) or dashed (−1) pulses.</div>
+        <div class="rule-item"><strong>ORBIT</strong> — Match each token to its etched target by rotating overlapping hubs.</div>
+        <div class="rule-item"><strong>PARITY</strong> — Make all nodes solid. Square frames invert their wiring.</div>
+      </div>
+      <div class="modal-row">
+        <span>DIFFICULTY</span>
+        <div class="seg-group">
+          <button class="seg-btn" id="diff-hard">HARD</button>
+          <button class="seg-btn" id="diff-brutal">BRUTAL</button>
+        </div>
+      </div>
+      <div class="modal-row">
+        <span>SEED OFFSET</span>
+        <input class="seed-input" id="seed-input" type="number" min="0" max="99999" value="0" />
+      </div>
+      <div class="modal-actions">
+        <button class="seg-btn" id="btn-regen">REGENERATE</button>
+        <button class="seg-btn" id="btn-skip">SKIP LEVEL</button>
+      </div>
+      <div class="modal-stats" id="modal-stats">SOLVED: 00</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. CONSTANTS, STORAGE & SEEDED PRNG
+         ========================================================================= */
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const ARCHETYPES = ["TENSION", "RESONANCE", "ORBIT", "PARITY"];
+      const STORAGE_KEY = "axiom_state_v1";
+
+      const state = {
+        level: 1,
+        totalSolved: 0,
+        difficulty: "HARD", // "HARD" | "BRUTAL"
+        muted: false,
+        seedOffset: 0,
+        moves: 0,
+        solved: false,
+        puzzle: null,
+        advanceTimer: null
+      };
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (typeof data.level === "number" && data.level >= 1) state.level = Math.floor(data.level);
+          if (typeof data.totalSolved === "number" && data.totalSolved >= 0) state.totalSolved = Math.floor(data.totalSolved);
+          if (data.difficulty === "HARD" || data.difficulty === "BRUTAL") state.difficulty = data.difficulty;
+          if (typeof data.muted === "boolean") state.muted = data.muted;
+          if (typeof data.seedOffset === "number" && data.seedOffset >= 0) state.seedOffset = Math.floor(data.seedOffset);
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function saveStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            level: state.level,
+            totalSolved: state.totalSolved,
+            difficulty: state.difficulty,
+            muted: state.muted,
+            seedOffset: state.seedOffset
+          }));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // Mulberry32 seeded PRNG
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function makeSeed(level, difficulty, seedOffset) {
+        const diffSalt = difficulty === "BRUTAL" ? 0x9E3779B9 : 0x517CC1B7;
+        return ((level * 2654435761) ^ diffSalt ^ ((seedOffset + 1) * 2246822519)) >>> 0;
+      }
+
+      function randInt(rng, min, max) {
+        return Math.floor(rng() * (max - min + 1)) + min;
+      }
+
+      function shuffle(rng, arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function mod(n, m) {
+        return ((n % m) + m) % m;
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      /* =========================================================================
+         2. PROCEDURAL WEB AUDIO ENGINE
+         ========================================================================= */
+      const AudioEngine = (() => {
+        let ctx = null;
+
+        function ensure() {
+          if (state.muted) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === "suspended") {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function click(pitch = 620) {
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(pitch, t);
+          osc.frequency.exponentialRampToValueAtTime(140, t + 0.045);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.055);
+        }
+
+        function tick(pitch = 980) {
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(pitch, t);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 0.55, t + 0.035);
+          gain.gain.setValueAtTime(0.1, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.045);
+        }
+
+        function thud() {
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(115, t);
+          osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+          gain.gain.setValueAtTime(0.22, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.16);
+        }
+
+        function alignPing(freq = 528) {
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.06, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.24);
+        }
+
+        function solveChord() {
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+          const freqs = [220, 329.63, 440, 554.37, 659.25];
+          freqs.forEach((f, idx) => {
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = idx % 2 === 0 ? "sine" : "triangle";
+            osc.frequency.setValueAtTime(f, t + idx * 0.045);
+            gain.gain.setValueAtTime(0.0001, t + idx * 0.045);
+            gain.gain.linearRampToValueAtTime(0.065, t + idx * 0.045 + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + idx * 0.045 + 1.1);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(t + idx * 0.045);
+            osc.stop(t + idx * 0.045 + 1.15);
+          });
+        }
+
+        return { click, tick, thud, alignPing, solveChord };
+      })();
+
+      /* =========================================================================
+         3. SVG HELPERS
+         ========================================================================= */
+      const stage = document.getElementById("stage");
+      const goalCue = document.getElementById("goal-cue");
+
+      function svgEl(tag, attrs = {}, parent = null) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+
+      function clearStage() {
+        while (stage.firstChild) stage.removeChild(stage.firstChild);
+      }
+
+      /* =========================================================================
+         4. ARCHETYPE 1: TENSION (Generalized Baguenaudier / Dependency Lock)
+         ========================================================================= */
+      function createTensionPuzzle(level, difficulty, rng) {
+        const cycle = Math.floor((level - 1) / 4);
+        const brutal = difficulty === "BRUTAL";
+        const N = Math.min(8, (brutal ? 6 : 5) + Math.min(2, Math.floor(cycle / 2)));
+        const targetMinDist = brutal ? Math.min(22, 11 + cycle * 3) : Math.min(16, 7 + cycle * 2);
+
+        let best = null;
+
+        for (let attempt = 0; attempt < 40; attempt++) {
+          // Build mechanical rules for each pin i in [0..N-1]
+          // deps[i] = array of { pin, req: 0|1 }
+          // drop[i] = pin index forced down when pin i is raised (or -1)
+          const deps = Array.from({ length: N }, () => []);
+          const drop = Array(N).fill(-1);
+
+          // Pin 0 is always free to ensure graph connectivity
+          for (let i = 1; i < N; i++) {
+            const numDeps = (i >= 2 && (rng() < (brutal ? 0.65 : 0.45))) ? 2 : 1;
+            const candidates = [];
+            for (let j = 0; j < N; j++) {
+              if (j !== i) candidates.push(j);
+            }
+            // Bias toward lower indices (classic chain) with occasional cross-links
+            const chosen = [];
+            if (rng() < 0.75) {
+              chosen.push(i - 1);
+            }
+            const rest = shuffle(rng, candidates.filter(c => !chosen.includes(c)));
+            while (chosen.length < numDeps && rest.length > 0) {
+              chosen.push(rest.pop());
+            }
+            for (const c of chosen) {
+              deps[i].push({ pin: c, req: rng() < 0.55 ? 1 : 0 });
+            }
+            // Higher levels / brutal: occasional force-drop when raising a pin
+            if ((cycle >= 1 || brutal) && i >= 2 && rng() < (brutal ? 0.32 : 0.18)) {
+              const dropCandidates = candidates.filter(c => !chosen.includes(c));
+              if (dropCandidates.length > 0) {
+                drop[i] = dropCandidates[Math.floor(rng() * dropCandidates.length)];
+              }
+            }
+          }
+
+          // Build reverse transition graph for exact BFS from solved state
+          const totalStates = 1 << N;
+          const goal = totalStates - 1;
+          const revAdj = Array.from({ length: totalStates }, () => []);
+
+          for (let s = 0; s < totalStates; s++) {
+            for (let i = 0; i < N; i++) {
+              // Check if pin i is unlocked in state s
+              let ok = true;
+              for (const d of deps[i]) {
+                if (((s >> d.pin) & 1) !== d.req) {
+                  ok = false;
+                  break;
+                }
+              }
+              if (!ok) continue;
+              let next = s ^ (1 << i);
+              // If raising pin i (0 -> 1) and drop[i] >= 0, force-drop drop[i]
+              if (((s >> i) & 1) === 0 && drop[i] >= 0) {
+                next &= ~(1 << drop[i]);
+              }
+              if (next !== s) {
+                revAdj[next].push({ prev: s, pin: i });
+              }
+            }
+          }
+
+          // BFS backward from goal
+          const dist = new Int16Array(totalStates).fill(-1);
+          const nextMove = new Int8Array(totalStates).fill(-1);
+          const queue = new Int32Array(totalStates);
+          let head = 0, tail = 0;
+          dist[goal] = 0;
+          queue[tail++] = goal;
+
+          let maxDist = 0;
+          while (head < tail) {
+            const u = queue[head++];
+            const d = dist[u];
+            if (d > maxDist) maxDist = d;
+            const edges = revAdj[u];
+            for (let k = 0; k < edges.length; k++) {
+              const { prev, pin } = edges[k];
+              if (dist[prev] === -1) {
+                dist[prev] = d + 1;
+                nextMove[prev] = pin;
+                queue[tail++] = prev;
+              }
+            }
+          }
+
+          // Collect candidate start states near maxDist
+          if (maxDist >= targetMinDist || !best || maxDist > best.maxDist) {
+            const minPick = Math.max(4, Math.floor(maxDist * 0.78));
+            const starts = [];
+            for (let s = 0; s < totalStates; s++) {
+              if (dist[s] >= minPick) starts.push(s);
+            }
+            if (starts.length > 0) {
+              const startState = starts[Math.floor(rng() * starts.length)];
+              best = { N, deps, drop, dist, nextMove, startState, goal, maxDist, par: dist[startState] };
+              if (maxDist >= targetMinDist) break;
+            }
+          }
+        }
+
+        // Fallback if somehow none found (should never happen)
+        if (!best) {
+          return createTensionPuzzle(level, "HARD", mulberry32(makeSeed(level + 7, "HARD", 0)));
+        }
+
+        const puzzle = {
+          type: "TENSION",
+          N: best.N,
+          deps: best.deps,
+          drop: best.drop,
+          dist: best.dist,
+          nextMove: best.nextMove,
+          startState: best.startState,
+          currentState: best.startState,
+          goal: best.goal,
+          par: best.par,
+          discovered: Array.from({ length: best.N }, () => false),
+          discoveredDrop: Array.from({ length: best.N }, () => false),
+          pinEls: [],
+          traceGroup: null,
+          flashGroup: null,
+          hoverIndex: -1,
+
+          reset() {
+            this.currentState = this.startState;
+            this.renderState();
+          },
+
+          getHint() {
+            const m = this.nextMove[this.currentState];
+            return m >= 0 ? m : null;
+          },
+
+          renderGoalCue() {
+            goalCue.innerHTML = `
+              <svg width="76" height="22" viewBox="0 0 76 22">
+                ${[10, 26, 42, 58].map(x => `
+                  <line x1="${x}" y1="3" x2="${x}" y2="19" stroke="#2b2b32" stroke-width="2" stroke-linecap="round"/>
+                  <rect x="${x - 3}" y="3" width="6" height="8" rx="1" fill="#ecebe4"/>
+                `).join("")}
+              </svg>
+            `;
+          },
+
+          render() {
+            clearStage();
+            this.traceGroup = svgEl("g", { id: "tension-traces" }, stage);
+            this.flashGroup = svgEl("g", { id: "tension-flash" }, stage);
+            const pinsGroup = svgEl("g", { id: "tension-pins" }, stage);
+            this.pinEls = [];
+
+            const span = Math.min(440, (this.N - 1) * 74);
+            const startX = 300 - span / 2;
+            const stepX = this.N > 1 ? span / (this.N - 1) : 0;
+
+            for (let i = 0; i < this.N; i++) {
+              const x = startX + i * stepX;
+              const g = svgEl("g", {
+                class: "interactive",
+                transform: `translate(${x}, 300)`
+              }, pinsGroup);
+
+              // Invisible generous hit target
+              svgEl("rect", { x: -28, y: -130, width: 56, height: 260, fill: "transparent" }, g);
+
+              // Hover ring
+              svgEl("rect", {
+                class: "hover-ring",
+                x: -20, y: -116, width: 40, height: 232, rx: 4,
+                fill: "none", stroke: "#ecebe4", "stroke-width": 1
+              }, g);
+
+              // Hint pulse ring
+              const hintRing = svgEl("rect", {
+                x: -22, y: -118, width: 44, height: 236, rx: 4,
+                fill: "none", stroke: "#ecebe4", "stroke-width": 1.5, opacity: 0
+              }, g);
+
+              // Track groove
+              svgEl("line", {
+                x1: 0, y1: -96, x2: 0, y2: 96,
+                stroke: "#2b2b32", "stroke-width": 3, "stroke-linecap": "round"
+              }, g);
+
+              // Top lock notch
+              svgEl("line", {
+                x1: -10, y1: -104, x2: 10, y2: -104,
+                stroke: "#3c3c46", "stroke-width": 1.5
+              }, g);
+
+              // Moving monolith block
+              const block = svgEl("g", {
+                style: "transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);"
+              }, g);
+
+              const rect = svgEl("rect", {
+                x: -11, y: -32, width: 22, height: 64, rx: 2,
+                fill: "#0b0b0d", stroke: "#ecebe4", "stroke-width": 2
+              }, block);
+
+              const core = svgEl("line", {
+                x1: 0, y1: -14, x2: 0, y2: 14,
+                stroke: "#ecebe4", "stroke-width": 2, "stroke-linecap": "round"
+              }, block);
+
+              // Subtle index dot at base
+              svgEl("circle", { cx: 0, cy: 118, r: 2, fill: "#3c3c46" }, g);
+
+              g.addEventListener("click", () => this.handleClick(i));
+              g.addEventListener("mouseenter", () => { this.hoverIndex = i; this.renderTraces(); });
+              g.addEventListener("mouseleave", () => { this.hoverIndex = -1; this.renderTraces(); });
+
+              this.pinEls.push({ g, block, rect, core, hintRing, x });
+            }
+
+            this.renderState();
+            this.renderTraces();
+          },
+
+          renderState() {
+            for (let i = 0; i < this.N; i++) {
+              const up = ((this.currentState >> i) & 1) === 1;
+              const el = this.pinEls[i];
+              el.block.setAttribute("transform", `translate(0, ${up ? -60 : 60})`);
+              el.rect.setAttribute("fill", up ? "#ecebe4" : "#0b0b0d");
+              el.core.setAttribute("stroke", up ? "#0b0b0d" : "#ecebe4");
+            }
+          },
+
+          renderTraces() {
+            while (this.traceGroup.firstChild) this.traceGroup.removeChild(this.traceGroup.firstChild);
+
+            for (let i = 0; i < this.N; i++) {
+              const isHover = this.hoverIndex === i;
+              if (this.discovered[i]) {
+                this.deps[i].forEach((d, idx) => {
+                  const x1 = this.pinEls[i].x;
+                  const x2 = this.pinEls[d.pin].x;
+                  const yBase = 440 + (i % 3) * 18 + idx * 9;
+                  const pathD = `M ${x1} 422 L ${x1} ${yBase} L ${x2} ${yBase} L ${x2} 422`;
+                  svgEl("path", {
+                    d: pathD,
+                    fill: "none",
+                    stroke: isHover ? "#ecebe4" : "#2b2b32",
+                    "stroke-width": isHover ? 1.5 : 1,
+                    "stroke-opacity": isHover ? 0.85 : 0.75,
+                    class: "trace-line"
+                  }, this.traceGroup);
+
+                  // Requirement indicator at target pin (solid = needs UP, hollow = needs DOWN)
+                  svgEl("circle", {
+                    cx: x2,
+                    cy: yBase,
+                    r: 3.5,
+                    fill: d.req === 1 ? (isHover ? "#ecebe4" : "#6a6a75") : "#0b0b0d",
+                    stroke: isHover ? "#ecebe4" : "#6a6a75",
+                    "stroke-width": 1.2
+                  }, this.traceGroup);
+                });
+              }
+
+              if (this.discoveredDrop[i] && this.drop[i] >= 0) {
+                const x1 = this.pinEls[i].x;
+                const x2 = this.pinEls[this.drop[i]].x;
+                const yTop = 152 - (i % 3) * 14;
+                svgEl("path", {
+                  d: `M ${x1} 174 L ${x1} ${yTop} L ${x2} ${yTop} L ${x2} 174`,
+                  fill: "none",
+                  stroke: isHover ? "#ff3b30" : "#5a2220",
+                  "stroke-width": isHover ? 1.5 : 1,
+                  "stroke-dasharray": "4 3",
+                  class: "trace-line"
+                }, this.traceGroup);
+              }
+            }
+          },
+
+          flashBlocked(pinIdx, blockers) {
+            while (this.flashGroup.firstChild) this.flashGroup.removeChild(this.flashGroup.firstChild);
+            const x1 = this.pinEls[pinIdx].x;
+            blockers.forEach((b, idx) => {
+              const x2 = this.pinEls[b.pin].x;
+              const yMid = 446 + idx * 14;
+              svgEl("path", {
+                d: `M ${x1} 422 L ${x1} ${yMid} L ${x2} ${yMid} L ${x2} 422`,
+                fill: "none",
+                stroke: "#ff3b30",
+                "stroke-width": 2
+              }, this.flashGroup);
+              svgEl("circle", {
+                cx: x2,
+                cy: yMid,
+                r: 4.5,
+                fill: b.req === 1 ? "#ff3b30" : "#0b0b0d",
+                stroke: "#ff3b30",
+                "stroke-width": 1.8
+              }, this.flashGroup);
+            });
+            setTimeout(() => {
+              while (this.flashGroup.firstChild) this.flashGroup.removeChild(this.flashGroup.firstChild);
+            }, 420);
+          },
+
+          pulseHint(idx) {
+            const ring = this.pinEls[idx]?.hintRing;
+            if (!ring) return;
+            ring.classList.remove("hint-pulse");
+            void ring.offsetWidth;
+            ring.classList.add("hint-pulse");
+          },
+
+          handleClick(i) {
+            if (state.solved) return;
+            const blockers = this.deps[i].filter(d => ((this.currentState >> d.pin) & 1) !== d.req);
+            if (blockers.length > 0) {
+              AudioEngine.thud();
+              this.discovered[i] = true;
+              this.renderTraces();
+              this.flashBlocked(i, blockers);
+              const g = this.pinEls[i].block;
+              g.classList.remove("shudder");
+              void g.offsetWidth;
+              g.classList.add("shudder");
+              return;
+            }
+
+            const wasDown = ((this.currentState >> i) & 1) === 0;
+            this.currentState ^= (1 << i);
+            if (wasDown && this.drop[i] >= 0) {
+              if (((this.currentState >> this.drop[i]) & 1) === 1) {
+                this.discoveredDrop[i] = true;
+              }
+              this.currentState &= ~(1 << this.drop[i]);
+            }
+
+            incrementMoves();
+            AudioEngine.click(wasDown ? 680 : 440);
+            this.renderState();
+            this.renderTraces();
+
+            if (this.currentState === this.goal) {
+              onPuzzleSolved(this.par);
+            }
+          }
+        };
+
+        return puzzle;
+      }
+
+      /* =========================================================================
+         5. ARCHETYPE 2: RESONANCE (Veiled Coupled Modular Dials)
+         ========================================================================= */
+      function createResonancePuzzle(level, difficulty, rng) {
+        const cycle = Math.floor((level - 1) / 4);
+        const brutal = difficulty === "BRUTAL";
+        const N = Math.min(8, (brutal ? 5 : 4) + Math.min(3, Math.floor(cycle / 1.5)));
+        const M = Math.min(6, (brutal ? 4 : 3) + Math.min(2, Math.floor((cycle + 1) / 2)));
+
+        // Build coupling matrix A (N x N) over Z_M
+        // Diagonal is +1; each dial couples to 1-3 other dials with +1 or -1
+        const A = Array.from({ length: N }, (_, i) => {
+          const row = Array(N).fill(0);
+          row[i] = 1;
+          return row;
+        });
+
+        for (let i = 0; i < N; i++) {
+          const count = randInt(rng, 1, Math.min(3, N - 1));
+          const others = shuffle(rng, Array.from({ length: N }, (_, j) => j).filter(j => j !== i));
+          for (let k = 0; k < count; k++) {
+            const target = others[k];
+            const sign = rng() < (brutal ? 0.48 : 0.35) ? -1 : 1;
+            A[i][target] = sign;
+          }
+        }
+
+        // Generate secret solution vector x in Z_M^N with guaranteed non-trivial total clicks
+        const targetClicks = brutal ? Math.min(18, 9 + cycle * 2) : Math.min(14, 6 + cycle * 2);
+        let secretX = Array(N).fill(0);
+        let initVals = Array(N).fill(0);
+
+        for (let attempt = 0; attempt < 30; attempt++) {
+          secretX = Array(N).fill(0);
+          let total = 0;
+          let guard = 0;
+          while (total < targetClicks && guard < 100) {
+            const idx = randInt(rng, 0, N - 1);
+            if (secretX[idx] < M - 1) {
+              secretX[idx]++;
+              total++;
+            }
+            guard++;
+          }
+          // Compute initial state = (-sum_i secretX[i] * A[i]) mod M
+          initVals = Array(N).fill(0);
+          for (let i = 0; i < N; i++) {
+            if (secretX[i] === 0) continue;
+            for (let j = 0; j < N; j++) {
+              initVals[j] = mod(initVals[j] - secretX[i] * A[i][j], M);
+            }
+          }
+          const nonZero = initVals.filter(v => v !== 0).length;
+          if (nonZero >= Math.max(2, Math.floor(N * 0.6))) break;
+        }
+
+        const par = secretX.reduce((a, b) => a + b, 0);
+
+        const puzzle = {
+          type: "RESONANCE",
+          N,
+          M,
+          A,
+          initVals: initVals.slice(),
+          vals: initVals.slice(),
+          initSecret: secretX.slice(),
+          remaining: secretX.slice(),
+          par,
+          discovered: Array(N).fill(false),
+          dialEls: [],
+          conduitGroup: null,
+          pulseGroup: null,
+          hoverIndex: -1,
+
+          reset() {
+            this.vals = this.initVals.slice();
+            this.remaining = this.initSecret.slice();
+            this.renderState();
+          },
+
+          getHint() {
+            for (let i = 0; i < this.N; i++) {
+              if (this.remaining[i] > 0) return i;
+            }
+            return null;
+          },
+
+          renderGoalCue() {
+            goalCue.innerHTML = `
+              <svg width="74" height="22" viewBox="0 0 74 22">
+                ${[13, 37, 61].map(cx => `
+                  <circle cx="${cx}" cy="11" r="7.5" fill="none" stroke="#3c3c46" stroke-width="1.3"/>
+                  <line x1="${cx}" y1="11" x2="${cx}" y2="4.5" stroke="#ecebe4" stroke-width="1.8" stroke-linecap="round"/>
+                `).join("")}
+              </svg>
+            `;
+          },
+
+          render() {
+            clearStage();
+            this.conduitGroup = svgEl("g", { id: "res-conduits" }, stage);
+            this.pulseGroup = svgEl("g", { id: "res-pulses" }, stage);
+            const dialsGroup = svgEl("g", { id: "res-dials" }, stage);
+            this.dialEls = [];
+
+            const radius = this.N <= 5 ? 160 : 185;
+            const dialR = this.N <= 6 ? 42 : 36;
+
+            for (let i = 0; i < this.N; i++) {
+              const angle = -Math.PI / 2 + (i * 2 * Math.PI) / this.N;
+              const cx = 300 + Math.cos(angle) * radius;
+              const cy = 300 + Math.sin(angle) * radius;
+
+              const g = svgEl("g", {
+                class: "interactive",
+                transform: `translate(${cx}, ${cy})`
+              }, dialsGroup);
+
+              // Hover ring
+              svgEl("circle", {
+                class: "hover-ring",
+                cx: 0, cy: 0, r: dialR + 8,
+                fill: "none", stroke: "#ecebe4", "stroke-width": 1
+              }, g);
+
+              // Hint ring
+              const hintRing = svgEl("circle", {
+                cx: 0, cy: 0, r: dialR + 10,
+                fill: "none", stroke: "#ecebe4", "stroke-width": 1.6, opacity: 0
+              }, g);
+
+              // Outer body
+              const body = svgEl("circle", {
+                cx: 0, cy: 0, r: dialR,
+                fill: "#0b0b0d", stroke: "#3c3c46", "stroke-width": 1.6
+              }, g);
+
+              // Discrete notch ticks
+              for (let k = 0; k < this.M; k++) {
+                const a = -Math.PI / 2 + (k * 2 * Math.PI) / this.M;
+                const r1 = dialR - 7;
+                const r2 = dialR - 2;
+                svgEl("line", {
+                  x1: Math.cos(a) * r1,
+                  y1: Math.sin(a) * r1,
+                  x2: Math.cos(a) * r2,
+                  y2: Math.sin(a) * r2,
+                  stroke: k === 0 ? "#ecebe4" : "#3c3c46",
+                  "stroke-width": k === 0 ? 2.2 : 1.2
+                }, g);
+              }
+
+              // Rotating needle group
+              const needleG = svgEl("g", {
+                style: "transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);"
+              }, g);
+
+              svgEl("line", {
+                x1: 0, y1: 6, x2: 0, y2: -(dialR - 11),
+                stroke: "#ecebe4", "stroke-width": 2.4, "stroke-linecap": "round"
+              }, needleG);
+
+              const centerDot = svgEl("circle", {
+                cx: 0, cy: 0, r: 3.5, fill: "#ecebe4"
+              }, g);
+
+              g.addEventListener("click", () => this.handleClick(i));
+              g.addEventListener("mouseenter", () => { this.hoverIndex = i; this.renderConduits(); });
+              g.addEventListener("mouseleave", () => { this.hoverIndex = -1; this.renderConduits(); });
+
+              this.dialEls.push({ g, body, needleG, centerDot, hintRing, cx, cy, dialR, visualAngle: this.vals[i] * (360 / this.M) });
+            }
+
+            this.renderState();
+            this.renderConduits();
+          },
+
+          renderState() {
+            for (let i = 0; i < this.N; i++) {
+              const el = this.dialEls[i];
+              const aligned = this.vals[i] === 0;
+              el.needleG.setAttribute("transform", `rotate(${el.visualAngle})`);
+              el.body.setAttribute("stroke", aligned ? "#ecebe4" : "#3c3c46");
+              el.body.setAttribute("stroke-width", aligned ? "2" : "1.5");
+            }
+          },
+
+          renderConduits() {
+            while (this.conduitGroup.firstChild) this.conduitGroup.removeChild(this.conduitGroup.firstChild);
+            for (let i = 0; i < this.N; i++) {
+              if (!this.discovered[i]) continue;
+              const isHover = this.hoverIndex === i;
+              const from = this.dialEls[i];
+              for (let j = 0; j < this.N; j++) {
+                if (i === j || this.A[i][j] === 0) continue;
+                const to = this.dialEls[j];
+                const sign = this.A[i][j];
+                // Subtle curved conduit
+                const mx = (from.cx + to.cx) / 2 + (to.cy - from.cy) * 0.12;
+                const my = (from.cy + to.cy) / 2 - (to.cx - from.cx) * 0.12;
+                svgEl("path", {
+                  d: `M ${from.cx} ${from.cy} Q ${mx} ${my} ${to.cx} ${to.cy}`,
+                  fill: "none",
+                  stroke: sign > 0 ? (isHover ? "#ecebe4" : "#2b2b32") : (isHover ? "#ff3b30" : "#552020"),
+                  "stroke-width": isHover ? 1.8 : 1,
+                  "stroke-dasharray": sign < 0 ? "5 4" : "none",
+                  "stroke-opacity": isHover ? 0.9 : 0.7,
+                  class: "trace-line"
+                }, this.conduitGroup);
+              }
+            }
+          },
+
+          flashPulses(srcIdx) {
+            while (this.pulseGroup.firstChild) this.pulseGroup.removeChild(this.pulseGroup.firstChild);
+            const from = this.dialEls[srcIdx];
+            for (let j = 0; j < this.N; j++) {
+              if (j === srcIdx || this.A[srcIdx][j] === 0) continue;
+              const to = this.dialEls[j];
+              const sign = this.A[srcIdx][j];
+              const mx = (from.cx + to.cx) / 2 + (to.cy - from.cy) * 0.12;
+              const my = (from.cy + to.cy) / 2 - (to.cx - from.cx) * 0.12;
+              svgEl("path", {
+                d: `M ${from.cx} ${from.cy} Q ${mx} ${my} ${to.cx} ${to.cy}`,
+                fill: "none",
+                stroke: sign > 0 ? "#ecebe4" : "#ff3b30",
+                "stroke-width": 2.2,
+                "stroke-dasharray": sign < 0 ? "5 4" : "none",
+                opacity: 0.9
+              }, this.pulseGroup);
+            }
+            setTimeout(() => {
+              while (this.pulseGroup.firstChild) this.pulseGroup.removeChild(this.pulseGroup.firstChild);
+            }, 260);
+          },
+
+          pulseHint(idx) {
+            const ring = this.dialEls[idx]?.hintRing;
+            if (!ring) return;
+            ring.classList.remove("hint-pulse");
+            void ring.offsetWidth;
+            ring.classList.add("hint-pulse");
+          },
+
+          handleClick(i) {
+            if (state.solved) return;
+            this.discovered[i] = true;
+            const stepDeg = 360 / this.M;
+
+            for (let j = 0; j < this.N; j++) {
+              const delta = this.A[i][j];
+              if (delta !== 0) {
+                this.vals[j] = mod(this.vals[j] + delta, this.M);
+                this.dialEls[j].visualAngle += delta * stepDeg;
+              }
+            }
+
+            this.remaining[i] = mod(this.remaining[i] - 1, this.M);
+            incrementMoves();
+            AudioEngine.tick(860 + i * 45);
+            if (this.vals[i] === 0) AudioEngine.alignPing(520 + i * 35);
+
+            this.renderState();
+            this.renderConduits();
+            this.flashPulses(i);
+
+            if (this.vals.every(v => v === 0)) {
+              onPuzzleSolved(this.par);
+            }
+          }
+        };
+
+        return puzzle;
+      }
+
+      /* =========================================================================
+         6. ARCHETYPE 3: ORBIT (Interlocking Permutation Rings)
+         ========================================================================= */
+      function drawTokenGlyph(parent, id, size, stroke, fill = "none", strokeWidth = 1.8) {
+        const s = size;
+        switch (id % 10) {
+          case 0: // Circle
+            svgEl("circle", { cx: 0, cy: 0, r: s * 0.72, fill, stroke, "stroke-width": strokeWidth }, parent);
+            break;
+          case 1: // Triangle
+            svgEl("polygon", { points: `0,${-s * 0.8} ${s * 0.75},${s * 0.6} ${-s * 0.75},${s * 0.6}`, fill, stroke, "stroke-width": strokeWidth, "stroke-linejoin": "round" }, parent);
+            break;
+          case 2: // Square
+            svgEl("rect", { x: -s * 0.62, y: -s * 0.62, width: s * 1.24, height: s * 1.24, fill, stroke, "stroke-width": strokeWidth }, parent);
+            break;
+          case 3: // Diamond
+            svgEl("polygon", { points: `0,${-s * 0.85} ${s * 0.75},0 0,${s * 0.85} ${-s * 0.75},0`, fill, stroke, "stroke-width": strokeWidth, "stroke-linejoin": "round" }, parent);
+            break;
+          case 4: // Cross
+            svgEl("line", { x1: -s * 0.65, y1: -s * 0.65, x2: s * 0.65, y2: s * 0.65, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            svgEl("line", { x1: s * 0.65, y1: -s * 0.65, x2: -s * 0.65, y2: s * 0.65, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            break;
+          case 5: // Inverted Triangle
+            svgEl("polygon", { points: `0,${s * 0.8} ${s * 0.75},${-s * 0.6} ${-s * 0.75},${-s * 0.6}`, fill, stroke, "stroke-width": strokeWidth, "stroke-linejoin": "round" }, parent);
+            break;
+          case 6: // Double Bar
+            svgEl("line", { x1: -s * 0.65, y1: -s * 0.35, x2: s * 0.65, y2: -s * 0.35, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            svgEl("line", { x1: -s * 0.65, y1: s * 0.35, x2: s * 0.65, y2: s * 0.35, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            break;
+          case 7: // Hexagon
+            svgEl("polygon", {
+              points: Array.from({ length: 6 }, (_, k) => {
+                const a = (k * Math.PI) / 3 - Math.PI / 6;
+                return `${(Math.cos(a) * s * 0.78).toFixed(1)},${(Math.sin(a) * s * 0.78).toFixed(1)}`;
+              }).join(" "),
+              fill, stroke, "stroke-width": strokeWidth
+            }, parent);
+            break;
+          case 8: // Plus
+            svgEl("line", { x1: 0, y1: -s * 0.75, x2: 0, y2: s * 0.75, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            svgEl("line", { x1: -s * 0.75, y1: 0, x2: s * 0.75, y2: 0, stroke, "stroke-width": strokeWidth, "stroke-linecap": "round" }, parent);
+            break;
+          case 9: // Bullseye
+            svgEl("circle", { cx: 0, cy: 0, r: s * 0.75, fill: "none", stroke, "stroke-width": strokeWidth }, parent);
+            svgEl("circle", { cx: 0, cy: 0, r: s * 0.25, fill: stroke, stroke: "none" }, parent);
+            break;
+        }
+      }
+
+      function createOrbitPuzzle(level, difficulty, rng) {
+        const cycle = Math.floor((level - 1) / 4);
+        const brutal = difficulty === "BRUTAL";
+
+        // Pre-designed clean geometric constellations of interlocking rings
+        const templates = [
+          // 0: 6 slots, 3 hubs (tri-petal)
+          {
+            slots: [
+              [300, 120], [456, 210], [456, 390], [300, 480], [144, 390], [144, 210]
+            ],
+            hubs: [
+              { pos: [300, 210], ring: [0, 1, 5], dir: 1 },
+              { pos: [378, 345], ring: [1, 2, 3], dir: 1 },
+              { pos: [222, 345], ring: [3, 4, 5], dir: 1 }
+            ]
+          },
+          // 1: 7 slots, 3 hubs (central shared node)
+          {
+            slots: [
+              [300, 300],
+              [300, 125], [452, 212], [452, 388], [300, 475], [148, 388], [148, 212]
+            ],
+            hubs: [
+              { pos: [376, 212], ring: [0, 1, 2], dir: 1 },
+              { pos: [376, 388], ring: [0, 3, 4], dir: -1 },
+              { pos: [200, 300], ring: [0, 5, 6], dir: 1 }
+            ]
+          },
+          // 2: 8 slots, 4 hubs (2x2 interlocking squares)
+          {
+            slots: [
+              [210, 140], [390, 140],
+              [130, 300], [300, 240], [470, 300],
+              [300, 360],
+              [210, 460], [390, 460]
+            ],
+            hubs: [
+              { pos: [300, 175], ring: [0, 1, 3], dir: 1 },
+              { pos: [215, 300], ring: [0, 3, 5, 2], dir: -1 },
+              { pos: [385, 300], ring: [1, 4, 5, 3], dir: 1 },
+              { pos: [300, 425], ring: [5, 7, 6], dir: -1 }
+            ]
+          },
+          // 3: 9 slots, 4 hubs (3x3 grid with 4 overlapping 4-cycles)
+          {
+            slots: [
+              [160, 160], [300, 160], [440, 160],
+              [160, 300], [300, 300], [440, 300],
+              [160, 440], [300, 440], [440, 440]
+            ],
+            hubs: [
+              { pos: [230, 230], ring: [0, 1, 4, 3], dir: 1 },
+              { pos: [370, 230], ring: [1, 2, 5, 4], dir: -1 },
+              { pos: [230, 370], ring: [3, 4, 7, 6], dir: -1 },
+              { pos: [370, 370], ring: [4, 5, 8, 7], dir: 1 }
+            ]
+          }
+        ];
+
+        const tIdx = Math.min(templates.length - 1, (brutal ? 1 : 0) + Math.floor(cycle / 1.5));
+        const tpl = templates[tIdx];
+        const N = tpl.slots.length;
+        const hubs = tpl.hubs.map(h => ({
+          pos: h.pos,
+          ring: h.ring.slice(),
+          dir: rng() < 0.5 ? h.dir : -h.dir
+        }));
+
+        // Helper to apply hub rotation (step = +1 forward, -1 reverse)
+        function applyHub(arr, hubIdx, step = 1) {
+          const h = hubs[hubIdx];
+          const r = h.ring;
+          const len = r.length;
+          const d = h.dir * step;
+          const copy = arr.slice();
+          for (let k = 0; k < len; k++) {
+            const toSlot = r[mod(k + d, len)];
+            const fromSlot = r[k];
+            copy[toSlot] = arr[fromSlot];
+          }
+          return copy;
+        }
+
+        // Scramble backward from solved state [0, 1, ..., N-1]
+        const scrambleSteps = brutal ? Math.min(14, 7 + cycle * 2) : Math.min(10, 5 + cycle);
+        let tokens = Array.from({ length: N }, (_, i) => i);
+        const solutionStack = []; // moves to apply in order (pop from end)
+
+        for (let s = 0; s < scrambleSteps; s++) {
+          let hIdx = randInt(rng, 0, hubs.length - 1);
+          // Avoid repeating the same hub full-cycle times
+          const len = hubs[hIdx].ring.length;
+          let sameCount = 0;
+          for (let k = solutionStack.length - 1; k >= 0 && solutionStack[k] === hIdx; k--) sameCount++;
+          if (sameCount >= len - 1) {
+            hIdx = (hIdx + 1) % hubs.length;
+          }
+          tokens = applyHub(tokens, hIdx, -1);
+          solutionStack.push(hIdx);
+        }
+
+        // Ensure not trivially solved
+        if (tokens.every((t, idx) => t === idx)) {
+          tokens = applyHub(tokens, 0, -1);
+          solutionStack.push(0);
+        }
+
+        const puzzle = {
+          type: "ORBIT",
+          N,
+          slots: tpl.slots,
+          hubs,
+          initTokens: tokens.slice(),
+          tokens: tokens.slice(),
+          initStack: solutionStack.slice(),
+          solutionStack: solutionStack.slice(),
+          par: solutionStack.length,
+          tokenEls: [],
+          hubEls: [],
+          ringGroup: null,
+          hoverHub: -1,
+
+          reset() {
+            this.tokens = this.initTokens.slice();
+            this.solutionStack = this.initStack.slice();
+            this.renderState();
+          },
+
+          getHint() {
+            if (this.solutionStack.length > 0) {
+              return this.solutionStack[this.solutionStack.length - 1];
+            }
+            return null;
+          },
+
+          renderGoalCue() {
+            goalCue.innerHTML = `
+              <svg width="64" height="22" viewBox="0 0 64 22">
+                <circle cx="14" cy="11" r="7" fill="none" stroke="#3c3c46" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <circle cx="14" cy="11" r="4.5" fill="none" stroke="#ecebe4" stroke-width="1.5"/>
+                <polygon points="32,4 39,17 25,17" fill="none" stroke="#3c3c46" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <polygon points="32,7 36.5,15 27.5,15" fill="none" stroke="#ecebe4" stroke-width="1.5"/>
+                <rect x="44" y="5" width="12" height="12" fill="none" stroke="#3c3c46" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <rect x="46.5" y="7.5" width="7" height="7" fill="none" stroke="#ecebe4" stroke-width="1.5"/>
+              </svg>
+            `;
+          },
+
+          render() {
+            clearStage();
+            this.ringGroup = svgEl("g", { id: "orbit-rings" }, stage);
+            const targetGroup = svgEl("g", { id: "orbit-targets" }, stage);
+            const tokenGroup = svgEl("g", { id: "orbit-tokens" }, stage);
+            const hubGroup = svgEl("g", { id: "orbit-hubs" }, stage);
+
+            // Render etched target outlines in each slot
+            for (let i = 0; i < this.N; i++) {
+              const [x, y] = this.slots[i];
+              const g = svgEl("g", { transform: `translate(${x}, ${y})` }, targetGroup);
+              svgEl("circle", { cx: 0, cy: 0, r: 28, fill: "#0b0b0d", stroke: "#2b2b32", "stroke-width": 1.2 }, g);
+              drawTokenGlyph(g, i, 18, "#2b2b32", "none", 1.2);
+            }
+
+            // Render moving tokens (one element per token ID 0..N-1)
+            this.tokenEls = [];
+            for (let tId = 0; tId < this.N; tId++) {
+              const g = svgEl("g", {
+                style: "transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none;"
+              }, tokenGroup);
+              drawTokenGlyph(g, tId, 11, "#ecebe4", "none", 2);
+              this.tokenEls.push(g);
+            }
+
+            // Render clickable hub nodes
+            this.hubEls = [];
+            this.hubs.forEach((h, hIdx) => {
+              const [hx, hy] = h.pos;
+              const g = svgEl("g", {
+                class: "interactive",
+                transform: `translate(${hx}, ${hy})`
+              }, hubGroup);
+
+              svgEl("circle", { class: "hover-ring", cx: 0, cy: 0, r: 22, fill: "none", stroke: "#ecebe4", "stroke-width": 1 }, g);
+              const hintRing = svgEl("circle", { cx: 0, cy: 0, r: 24, fill: "none", stroke: "#ecebe4", "stroke-width": 1.6, opacity: 0 }, g);
+              svgEl("circle", { cx: 0, cy: 0, r: 15, fill: "#0b0b0d", stroke: "#ecebe4", "stroke-width": 1.5 }, g);
+
+              // Directional arc inside hub
+              const cw = h.dir > 0;
+              const arcPath = cw
+                ? "M -6 -2 A 6.5 6.5 0 1 1 5 4"
+                : "M 6 -2 A 6.5 6.5 0 1 0 -5 4";
+              svgEl("path", { d: arcPath, fill: "none", stroke: cw ? "#ecebe4" : "#ff3b30", "stroke-width": 1.4, "stroke-linecap": "round" }, g);
+              // Tiny arrowhead
+              const arrowPts = cw ? "5,4 7,0 2,2" : "-5,4 -7,0 -2,2";
+              svgEl("polygon", { points: arrowPts, fill: cw ? "#ecebe4" : "#ff3b30" }, g);
+
+              g.addEventListener("click", () => this.handleClick(hIdx));
+              g.addEventListener("mouseenter", () => { this.hoverHub = hIdx; this.renderRings(); });
+              g.addEventListener("mouseleave", () => { this.hoverHub = -1; this.renderRings(); });
+
+              this.hubEls.push({ g, hintRing });
+            });
+
+            this.renderRings();
+            this.renderState();
+          },
+
+          renderRings() {
+            while (this.ringGroup.firstChild) this.ringGroup.removeChild(this.ringGroup.firstChild);
+            this.hubs.forEach((h, hIdx) => {
+              const isHover = this.hoverHub === hIdx;
+              const pts = h.ring.map(sIdx => this.slots[sIdx].join(",")).join(" ");
+              svgEl("polygon", {
+                points: pts,
+                fill: "none",
+                stroke: isHover ? (h.dir > 0 ? "#ecebe4" : "#ff3b30") : "#232329",
+                "stroke-width": isHover ? 1.8 : 1.1,
+                "stroke-dasharray": h.dir < 0 ? "4 4" : "none",
+                class: "trace-line"
+              }, this.ringGroup);
+            });
+          },
+
+          renderState() {
+            for (let slotIdx = 0; slotIdx < this.N; slotIdx++) {
+              const tId = this.tokens[slotIdx];
+              const [x, y] = this.slots[slotIdx];
+              const el = this.tokenEls[tId];
+              el.setAttribute("transform", `translate(${x}, ${y})`);
+              el.setAttribute("opacity", tId === slotIdx ? "1" : "0.78");
+            }
+          },
+
+          pulseHint(hIdx) {
+            const ring = this.hubEls[hIdx]?.hintRing;
+            if (!ring) return;
+            ring.classList.remove("hint-pulse");
+            void ring.offsetWidth;
+            ring.classList.add("hint-pulse");
+          },
+
+          handleClick(hIdx) {
+            if (state.solved) return;
+            this.tokens = applyHub(this.tokens, hIdx, 1);
+
+            // Update solution stack cleanly
+            if (this.solutionStack.length > 0 && this.solutionStack[this.solutionStack.length - 1] === hIdx) {
+              this.solutionStack.pop();
+            } else {
+              // Push (len - 1) copies of hIdx to represent the inverse of this move
+              const invCount = this.hubs[hIdx].ring.length - 1;
+              for (let k = 0; k < invCount; k++) this.solutionStack.push(hIdx);
+            }
+
+            incrementMoves();
+            AudioEngine.click(540 + hIdx * 60);
+            this.renderState();
+
+            if (this.tokens.every((t, idx) => t === idx)) {
+              onPuzzleSolved(this.par);
+            }
+          }
+        };
+
+        return puzzle;
+      }
+
+      /* =========================================================================
+         7. ARCHETYPE 4: PARITY (Polarized Toggle Matrix / Lights-Out Variant)
+         ========================================================================= */
+      function createParityPuzzle(level, difficulty, rng) {
+        const cycle = Math.floor((level - 1) / 4);
+        const brutal = difficulty === "BRUTAL";
+        const N = Math.min(12, (brutal ? 8 : 6) + Math.min(4, cycle));
+        const S = (cycle >= 2 || brutal) ? 3 : 2; // 2: Hollow/Solid, 3: Hollow/Ring/Solid
+
+        // Position nodes symmetrically in a clean geometric ring or double-ring
+        const positions = [];
+        if (N <= 8) {
+          const r = 175;
+          for (let i = 0; i < N; i++) {
+            const a = -Math.PI / 2 + (i * 2 * Math.PI) / N;
+            positions.push([300 + Math.cos(a) * r, 300 + Math.sin(a) * r]);
+          }
+        } else {
+          const outer = Math.ceil(N * 0.65);
+          const inner = N - outer;
+          for (let i = 0; i < outer; i++) {
+            const a = -Math.PI / 2 + (i * 2 * Math.PI) / outer;
+            positions.push([300 + Math.cos(a) * 195, 300 + Math.sin(a) * 195]);
+          }
+          for (let i = 0; i < inner; i++) {
+            const a = -Math.PI / 2 + (i * 2 * Math.PI) / inner + Math.PI / inner;
+            positions.push([300 + Math.cos(a) * 92, 300 + Math.sin(a) * 92]);
+          }
+        }
+
+        // Build wired neighbors & inverter flags
+        const wired = Array.from({ length: N }, () => []);
+        const isInverter = Array(N).fill(false);
+
+        for (let i = 0; i < N; i++) {
+          if ((cycle >= 1 || brutal) && rng() < (brutal ? 0.3 : 0.2)) {
+            isInverter[i] = true;
+          }
+          const deg = randInt(rng, 2, Math.min(4, N - 1));
+          const others = shuffle(rng, Array.from({ length: N }, (_, j) => j).filter(j => j !== i));
+          wired[i] = others.slice(0, deg);
+        }
+
+        // Compute effective toggle set for node i
+        function getAffected(i) {
+          if (!isInverter[i]) {
+            return [i, ...wired[i]];
+          } else {
+            const set = new Set(wired[i]);
+            const res = [];
+            for (let j = 0; j < N; j++) {
+              if (!set.has(j)) res.push(j);
+            }
+            return res;
+          }
+        }
+
+        // Reverse-scramble from all-Solid (S - 1)
+        const targetClicks = brutal ? Math.min(14, 6 + cycle * 2) : Math.min(10, 4 + cycle);
+        let secretX = Array(N).fill(0);
+        let initVals = Array(N).fill(S - 1);
+
+        for (let attempt = 0; attempt < 25; attempt++) {
+          secretX = Array(N).fill(0);
+          let total = 0;
+          let guard = 0;
+          while (total < targetClicks && guard < 100) {
+            const idx = randInt(rng, 0, N - 1);
+            if (secretX[idx] < S - 1) {
+              secretX[idx]++;
+              total++;
+            }
+            guard++;
+          }
+          initVals = Array(N).fill(S - 1);
+          for (let i = 0; i < N; i++) {
+            if (secretX[i] === 0) continue;
+            const aff = getAffected(i);
+            for (const j of aff) {
+              initVals[j] = mod(initVals[j] - secretX[i], S);
+            }
+          }
+          if (initVals.some(v => v !== S - 1)) break;
+        }
+
+        const par = secretX.reduce((a, b) => a + b, 0);
+
+        const puzzle = {
+          type: "PARITY",
+          N,
+          S,
+          positions,
+          wired,
+          isInverter,
+          initVals: initVals.slice(),
+          vals: initVals.slice(),
+          initSecret: secretX.slice(),
+          remaining: secretX.slice(),
+          par,
+          discovered: Array(N).fill(false),
+          nodeEls: [],
+          wireGroup: null,
+          hoverIndex: -1,
+
+          reset() {
+            this.vals = this.initVals.slice();
+            this.remaining = this.initSecret.slice();
+            this.renderState();
+          },
+
+          getHint() {
+            for (let i = 0; i < this.N; i++) {
+              if (this.remaining[i] > 0) return i;
+            }
+            return null;
+          },
+
+          renderGoalCue() {
+            goalCue.innerHTML = `
+              <svg width="68" height="22" viewBox="0 0 68 22">
+                ${[14, 34, 54].map(cx => `
+                  <circle cx="${cx}" cy="11" r="6" fill="#ecebe4"/>
+                `).join("")}
+              </svg>
+            `;
+          },
+
+          render() {
+            clearStage();
+            this.wireGroup = svgEl("g", { id: "parity-wires" }, stage);
+            const nodesGroup = svgEl("g", { id: "parity-nodes" }, stage);
+            this.nodeEls = [];
+
+            const r = this.N <= 8 ? 22 : 19;
+
+            for (let i = 0; i < this.N; i++) {
+              const [x, y] = this.positions[i];
+              const g = svgEl("g", {
+                class: "interactive",
+                transform: `translate(${x}, ${y})`
+              }, nodesGroup);
+
+              // Hover ring
+              svgEl("circle", { class: "hover-ring", cx: 0, cy: 0, r: r + 8, fill: "none", stroke: "#ecebe4", "stroke-width": 1 }, g);
+
+              // Hint ring
+              const hintRing = svgEl("circle", { cx: 0, cy: 0, r: r + 10, fill: "none", stroke: "#ecebe4", "stroke-width": 1.6, opacity: 0 }, g);
+
+              // Inverter square frame
+              if (this.isInverter[i]) {
+                svgEl("rect", {
+                  x: -(r + 5), y: -(r + 5), width: (r + 5) * 2, height: (r + 5) * 2, rx: 2,
+                  fill: "none", stroke: "#ff3b30", "stroke-width": 1.2, opacity: 0.75
+                }, g);
+              }
+
+              const outer = svgEl("circle", {
+                cx: 0, cy: 0, r,
+                fill: "#0b0b0d", stroke: "#ecebe4", "stroke-width": 2
+              }, g);
+
+              const midRing = svgEl("circle", {
+                cx: 0, cy: 0, r: r * 0.52,
+                fill: "none", stroke: "#ecebe4", "stroke-width": 2, opacity: 0
+              }, g);
+
+              g.addEventListener("click", () => this.handleClick(i));
+              g.addEventListener("mouseenter", () => { this.hoverIndex = i; this.renderWires(); });
+              g.addEventListener("mouseleave", () => { this.hoverIndex = -1; this.renderWires(); });
+
+              this.nodeEls.push({ g, outer, midRing, hintRing });
+            }
+
+            this.renderState();
+            this.renderWires();
+          },
+
+          renderState() {
+            for (let i = 0; i < this.N; i++) {
+              const v = this.vals[i];
+              const el = this.nodeEls[i];
+              if (v === this.S - 1) {
+                // Solid
+                el.outer.setAttribute("fill", "#ecebe4");
+                el.midRing.setAttribute("opacity", "0");
+              } else if (this.S === 3 && v === 1) {
+                // Ring
+                el.outer.setAttribute("fill", "#0b0b0d");
+                el.midRing.setAttribute("opacity", "1");
+              } else {
+                // Hollow
+                el.outer.setAttribute("fill", "#0b0b0d");
+                el.midRing.setAttribute("opacity", "0");
+              }
+            }
+          },
+
+          renderWires() {
+            while (this.wireGroup.firstChild) this.wireGroup.removeChild(this.wireGroup.firstChild);
+            for (let i = 0; i < this.N; i++) {
+              if (!this.discovered[i]) continue;
+              const isHover = this.hoverIndex === i;
+              const [x1, y1] = this.positions[i];
+              for (const j of this.wired[i]) {
+                const [x2, y2] = this.positions[j];
+                svgEl("line", {
+                  x1, y1, x2, y2,
+                  stroke: this.isInverter[i]
+                    ? (isHover ? "#ff3b30" : "#552020")
+                    : (isHover ? "#ecebe4" : "#2b2b32"),
+                  "stroke-width": isHover ? 1.8 : 1,
+                  "stroke-dasharray": this.isInverter[i] ? "4 4" : "none",
+                  "stroke-opacity": isHover ? 0.9 : 0.7,
+                  class: "trace-line"
+                }, this.wireGroup);
+              }
+            }
+          },
+
+          pulseHint(idx) {
+            const ring = this.nodeEls[idx]?.hintRing;
+            if (!ring) return;
+            ring.classList.remove("hint-pulse");
+            void ring.offsetWidth;
+            ring.classList.add("hint-pulse");
+          },
+
+          handleClick(i) {
+            if (state.solved) return;
+            this.discovered[i] = true;
+            const aff = getAffected(i);
+            for (const j of aff) {
+              this.vals[j] = mod(this.vals[j] + 1, this.S);
+            }
+            this.remaining[i] = mod(this.remaining[i] - 1, this.S);
+
+            incrementMoves();
+            AudioEngine.click(this.isInverter[i] ? 420 : 600);
+            this.renderState();
+            this.renderWires();
+
+            if (this.vals.every(v => v === this.S - 1)) {
+              onPuzzleSolved(this.par);
+            }
+          }
+        };
+
+        return puzzle;
+      }
+
+      /* =========================================================================
+         8. GAME FLOW, HUD & CONTROLS
+         ========================================================================= */
+      const hudLevel = document.getElementById("hud-level");
+      const hudType = document.getElementById("hud-type");
+      const hudMoves = document.getElementById("hud-moves");
+      const btnReset = document.getElementById("btn-reset");
+      const btnHint = document.getElementById("btn-hint");
+      const btnSnd = document.getElementById("btn-snd");
+      const btnHelp = document.getElementById("btn-help");
+
+      const solveBanner = document.getElementById("solve-banner");
+      const solveTitle = document.getElementById("solve-title");
+      const solveSub = document.getElementById("solve-sub");
+
+      const modalBackdrop = document.getElementById("modal-backdrop");
+      const btnModalClose = document.getElementById("btn-modal-close");
+      const diffHard = document.getElementById("diff-hard");
+      const diffBrutal = document.getElementById("diff-brutal");
+      const seedInput = document.getElementById("seed-input");
+      const btnRegen = document.getElementById("btn-regen");
+      const btnSkip = document.getElementById("btn-skip");
+      const modalStats = document.getElementById("modal-stats");
+
+      function updateHUD() {
+        hudLevel.textContent = pad2(state.level);
+        hudType.textContent = state.puzzle ? state.puzzle.type : "";
+        hudMoves.textContent = pad2(state.moves);
+        btnSnd.classList.toggle("muted", state.muted);
+        diffHard.classList.toggle("active", state.difficulty === "HARD");
+        diffBrutal.classList.toggle("active", state.difficulty === "BRUTAL");
+        seedInput.value = state.seedOffset;
+        modalStats.textContent = `SOLVED: ${pad2(state.totalSolved)}`;
+      }
+
+      function incrementMoves() {
+        state.moves++;
+        hudMoves.textContent = pad2(state.moves);
+      }
+
+      function loadLevel() {
+        if (state.advanceTimer) {
+          clearTimeout(state.advanceTimer);
+          state.advanceTimer = null;
+        }
+        solveBanner.classList.remove("visible");
+        stage.classList.remove("solved-glow");
+        state.moves = 0;
+        state.solved = false;
+
+        const archetype = ARCHETYPES[(state.level - 1) % ARCHETYPES.length];
+        const rng = mulberry32(makeSeed(state.level, state.difficulty, state.seedOffset));
+
+        switch (archetype) {
+          case "TENSION":
+            state.puzzle = createTensionPuzzle(state.level, state.difficulty, rng);
+            break;
+          case "RESONANCE":
+            state.puzzle = createResonancePuzzle(state.level, state.difficulty, rng);
+            break;
+          case "ORBIT":
+            state.puzzle = createOrbitPuzzle(state.level, state.difficulty, rng);
+            break;
+          case "PARITY":
+            state.puzzle = createParityPuzzle(state.level, state.difficulty, rng);
+            break;
+        }
+
+        state.puzzle.render();
+        state.puzzle.renderGoalCue();
+        updateHUD();
+        saveStorage();
+      }
+
+      function onPuzzleSolved(par) {
+        state.solved = true;
+        state.totalSolved++;
+        saveStorage();
+        AudioEngine.solveChord();
+        stage.classList.add("solved-glow");
+
+        solveTitle.textContent = `SOLVED // ${pad2(state.moves)} MOVES`;
+        solveSub.textContent = par ? `PAR ${pad2(par)}` : "COMPLETE";
+        solveBanner.classList.add("visible");
+
+        state.advanceTimer = setTimeout(() => {
+          advanceLevel();
+        }, 1500);
+      }
+
+      function advanceLevel() {
+        if (state.advanceTimer) {
+          clearTimeout(state.advanceTimer);
+          state.advanceTimer = null;
+        }
+        state.level++;
+        loadLevel();
+      }
+
+      // Event Listeners
+      btnReset.addEventListener("click", () => {
+        if (!state.puzzle || state.solved) return;
+        state.moves = 0;
+        state.puzzle.reset();
+        AudioEngine.tick(400);
+        updateHUD();
+      });
+
+      btnHint.addEventListener("click", () => {
+        if (!state.puzzle || state.solved) return;
+        const hintIdx = state.puzzle.getHint();
+        if (hintIdx !== null && hintIdx !== undefined) {
+          state.puzzle.pulseHint(hintIdx);
+          AudioEngine.alignPing(740);
+        }
+      });
+
+      btnSnd.addEventListener("click", () => {
+        state.muted = !state.muted;
+        saveStorage();
+        updateHUD();
+        if (!state.muted) AudioEngine.tick(720);
+      });
+
+      btnHelp.addEventListener("click", () => {
+        updateHUD();
+        modalBackdrop.classList.add("open");
+      });
+
+      btnModalClose.addEventListener("click", () => {
+        modalBackdrop.classList.remove("open");
+      });
+
+      modalBackdrop.addEventListener("click", (e) => {
+        if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+      });
+
+      diffHard.addEventListener("click", () => {
+        if (state.difficulty === "HARD") return;
+        state.difficulty = "HARD";
+        loadLevel();
+      });
+
+      diffBrutal.addEventListener("click", () => {
+        if (state.difficulty === "BRUTAL") return;
+        state.difficulty = "BRUTAL";
+        loadLevel();
+      });
+
+      seedInput.addEventListener("change", () => {
+        const val = parseInt(seedInput.value, 10);
+        state.seedOffset = isNaN(val) || val < 0 ? 0 : val;
+        loadLevel();
+      });
+
+      btnRegen.addEventListener("click", () => {
+        state.seedOffset = (state.seedOffset + 1) % 100000;
+        modalBackdrop.classList.remove("open");
+        loadLevel();
+      });
+
+      btnSkip.addEventListener("click", () => {
+        modalBackdrop.classList.remove("open");
+        advanceLevel();
+      });
+
+      solveBanner.addEventListener("click", () => {
+        if (state.solved) advanceLevel();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") modalBackdrop.classList.remove("open");
+        if (e.key === "r" || e.key === "R") {
+          if (!modalBackdrop.classList.contains("open")) btnReset.click();
+        }
+      });
+
+      // Boot
+      window.addEventListener("load", () => {
+        loadStorage();
+        loadLevel();
+      });
+
+      // --- LIVE SPECTATOR SYNC (PeerJS) ---
+      const params = new URLSearchParams(window.location.search);
+      const watchId = params.get("watch");
+      const hostId = params.get("room") || "axiom-live-01";
+
+      if (watchId) {
+        // PHONE SPECTATOR MODE: Disable clicks & render incoming SVG frames
+        document.body.style.pointerEvents = "none";
+        const peer = new Peer();
+        peer.on("open", () => {
+          const conn = peer.connect(watchId);
+          conn.on("data", (msg) => {
+            if (msg.type === "FRAME") {
+              hudLevel.textContent = msg.level;
+              hudType.textContent = msg.archetype;
+              hudMoves.textContent = msg.moves;
+              stage.innerHTML = msg.stageHTML;
+              goalCue.innerHTML = msg.goalHTML;
+              solveTitle.textContent = msg.solveTitle;
+              solveSub.textContent = msg.solveSub;
+              solveBanner.classList.toggle("visible", msg.solved);
+            }
+          });
+        });
+      } else {
+        // LAPTOP AGENT MODE: Broadcast board state on every DOM change
+        const peer = new Peer(hostId);
+        const viewers = new Set();
+
+        const getSnapshot = () => ({
+          type: "FRAME",
+          level: hudLevel.textContent,
+          archetype: hudType.textContent,
+          moves: hudMoves.textContent,
+          stageHTML: stage.innerHTML,
+          goalHTML: goalCue.innerHTML,
+          solveTitle: solveTitle.textContent,
+          solveSub: solveSub.textContent,
+          solved: solveBanner.classList.contains("visible")
+        });
+
+        const broadcast = () => {
+          if (viewers.size === 0) return;
+          const snap = getSnapshot();
+          viewers.forEach((conn) => { if (conn.open) conn.send(snap); });
+        };
+
+        peer.on("connection", (conn) => {
+          viewers.add(conn);
+          conn.on("open", () => conn.send(getSnapshot()));
+          conn.on("close", () => viewers.delete(conn));
+        });
+
+        new MutationObserver(broadcast).observe(document.body, {
+          childList: true, subtree: true, attributes: true, characterData: true
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
